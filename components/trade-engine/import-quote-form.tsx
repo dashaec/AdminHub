@@ -1,0 +1,589 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Calculator,
+  Package,
+  Hash,
+  DollarSign,
+  Weight,
+  Box,
+  Loader2,
+  Sparkles,
+  ArrowRight,
+  RotateCcw,
+  FileDown,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { HSCodeSearch } from "./hs-code-search";
+import { OriginSelector } from "./origin-selector";
+import { DestinationSelector } from "./destination-selector";
+import { CostBreakdown } from "./cost-breakdown";
+import { DeliveryTimeline } from "./delivery-timeline";
+import { ConsolidationList } from "./consolidation-list";
+import { CaribbeanMap } from "./caribbean-map";
+import type { HSCodeEntry, TradeCalculationResult } from "@/types/trade";
+
+type FormPhase = "input" | "calculating" | "results";
+
+export function ImportQuoteForm() {
+  const [phase, setPhase] = useState<FormPhase>("input");
+  const [result, setResult] = useState<TradeCalculationResult | null>(null);
+  const [error, setError] = useState("");
+
+  // Form fields
+  const [productDescription, setProductDescription] = useState("");
+  const [selectedHSCode, setSelectedHSCode] = useState<HSCodeEntry | null>(
+    null
+  );
+  const [quantity, setQuantity] = useState("");
+  const [unitValue, setUnitValue] = useState("");
+  const [originCountry, setOriginCountry] = useState("");
+  const [originPort, setOriginPort] = useState("");
+  const [destinationIsland, setDestinationIsland] = useState("");
+  const [weightKg, setWeightKg] = useState("");
+  const [volumeCBM, setVolumeCBM] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const canCalculate =
+    productDescription.trim().length > 0 &&
+    selectedHSCode !== null &&
+    Number(quantity) > 0 &&
+    Number(unitValue) > 0 &&
+    originCountry.length > 0 &&
+    originPort.length > 0 &&
+    destinationIsland.length > 0;
+
+  async function handleCalculate() {
+    if (!canCalculate || !selectedHSCode) return;
+    setPhase("calculating");
+    setError("");
+
+    try {
+      const body = {
+        productDescription,
+        hsCode: selectedHSCode.code,
+        quantity: Number(quantity),
+        unitValue: Number(unitValue),
+        originCountry,
+        originPort,
+        destinationIsland,
+        ...(weightKg && { weightKg: Number(weightKg) }),
+        ...(volumeCBM && { volumeCBM: Number(volumeCBM) }),
+      };
+
+      const res = await fetch("/api/trade/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Calculation failed");
+      }
+
+      const data: TradeCalculationResult = await res.json();
+      setResult(data);
+      setPhase("results");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Something went wrong"
+      );
+      setPhase("input");
+    }
+  }
+
+  function handleExport() {
+    if (!result) return;
+    const costs = result.costs;
+    const lines = [
+      "CAYGO — Import Quote Summary",
+      "============================",
+      "",
+      `Product: ${productDescription}`,
+      `HS Code: ${selectedHSCode?.code ?? "N/A"} — ${selectedHSCode?.description ?? ""}`,
+      `Quantity: ${quantity}`,
+      `Unit Value: $${Number(unitValue).toFixed(2)}`,
+      `Origin: ${originCountry} (${originPort})`,
+      `Destination: ${destinationIsland}`,
+      "",
+      "COST BREAKDOWN",
+      "--------------",
+      `Product Cost (FOB):      $${costs.productCost.toLocaleString()}`,
+      `International Freight:   $${costs.internationalFreight.toLocaleString()}`,
+      `Marine Insurance:        $${costs.insurance.toLocaleString()}`,
+      `CIF Value:               $${costs.cifValue.toLocaleString()}`,
+      `Customs Duty (${costs.dutyRate}%):   $${costs.customsDuty.toLocaleString()}`,
+      `VAT (10%):               $${costs.vatAmount.toLocaleString()}`,
+      ...(costs.exciseTax > 0 ? [`Excise Tax:              $${costs.exciseTax.toLocaleString()}`] : []),
+      `Environmental Levy:      $${costs.environmentalLevy.toLocaleString()}`,
+      `Processing Fee:          $${costs.processingFee.toLocaleString()}`,
+      ...(costs.interIslandFreight > 0 ? [`Inter-Island Freight:    $${costs.interIslandFreight.toLocaleString()}`] : []),
+      "",
+      `TOTAL LANDED COST:       $${costs.totalLandedCost.toLocaleString()}`,
+      `Per Unit Cost:           $${costs.perUnitLandedCost.toLocaleString()}`,
+      `Effective Markup:        +${costs.effectiveDutyRate.toFixed(1)}%`,
+      "",
+      "DELIVERY ESTIMATE",
+      "-----------------",
+      `Transit: ${result.timing.estimatedTransitDays} days`,
+      `Customs: ${result.timing.estimatedClearanceDays} days`,
+      `Total: ~${result.timing.totalEstimatedDays} business days`,
+      `Est. Delivery: ${result.timing.estimatedDeliveryDate}`,
+      "",
+      `Generated by Caygo Trade Engine — ${new Date().toLocaleDateString()}`,
+    ];
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `caygo-quote-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleReset() {
+    setPhase("input");
+    setResult(null);
+    setProductDescription("");
+    setSelectedHSCode(null);
+    setQuantity("");
+    setUnitValue("");
+    setOriginCountry("");
+    setOriginPort("");
+    setDestinationIsland("");
+    setWeightKg("");
+    setVolumeCBM("");
+    setError("");
+  }
+
+  // ── Calculating Animation ──────────────────────────
+  if (phase === "calculating") {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="flex flex-col items-center justify-center py-20"
+      >
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
+          className="w-16 h-16 rounded-2xl bg-gradient-to-br from-caygo-blue to-ocean-mid flex items-center justify-center mb-6"
+        >
+          <Calculator className="w-8 h-8 text-white" />
+        </motion.div>
+        <motion.h3
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="text-lg font-bold text-[var(--foreground)] font-[family-name:var(--font-poppins)] mb-2"
+        >
+          Calculating Landed Cost...
+        </motion.h3>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className="space-y-2 text-center"
+        >
+          {[
+            "Applying Bahamas Customs duty rates...",
+            "Calculating CIF value...",
+            "Finding consolidation opportunities...",
+            "Computing optimal route...",
+          ].map((text, i) => (
+            <motion.p
+              key={text}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.6 + i * 0.4 }}
+              className="text-sm text-[var(--muted-foreground)] flex items-center gap-2 justify-center"
+            >
+              <Loader2 className="w-3 h-3 animate-spin text-caygo-blue" />
+              {text}
+            </motion.p>
+          ))}
+        </motion.div>
+      </motion.div>
+    );
+  }
+
+  // ── Results View ──────────────────────────────────
+  if (phase === "results" && result) {
+    const islandName =
+      destinationIsland === "new-providence"
+        ? "Nassau"
+        : destinationIsland
+            .split("-")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
+
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="space-y-6"
+      >
+        {/* Results header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <motion.h2
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="text-xl font-bold text-[var(--foreground)] font-[family-name:var(--font-poppins)] flex items-center gap-2"
+            >
+              <Sparkles className="w-5 h-5 text-caygo-orange" />
+              Import Quote Results
+            </motion.h2>
+            <p className="text-sm text-[var(--muted-foreground)] mt-1">
+              {quantity}x {productDescription} from {originCountry} to{" "}
+              {islandName}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleReset}
+              className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-all"
+            >
+              <RotateCcw className="w-4 h-4" />
+              New Quote
+            </button>
+            <button
+              onClick={handleExport}
+              className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium bg-caygo-blue text-white hover:bg-caygo-blue/90 transition-all"
+            >
+              <FileDown className="w-4 h-4" />
+              Export
+            </button>
+          </div>
+        </div>
+
+        {/* Results grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left: Cost Breakdown */}
+          <div className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6">
+            <CostBreakdown
+              costs={result.costs}
+              consolidatedCost={result.consolidatedCost}
+              consolidationSavings={result.consolidationSavings}
+            />
+          </div>
+
+          {/* Right: Timeline + Consolidation */}
+          <div className="space-y-6">
+            <div className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6">
+              <DeliveryTimeline
+                timing={result.timing}
+                originPort={originPort}
+                destinationIsland={islandName}
+                hasInterIsland={
+                  destinationIsland !== "new-providence"
+                }
+              />
+            </div>
+
+            {result.consolidation && result.consolidation.length > 0 && (
+              <div className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6">
+                <ConsolidationList
+                  opportunities={result.consolidation}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Route summary card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          className="rounded-2xl bg-gradient-to-r from-caygo-blue/5 to-ocean-mid/5 border border-caygo-blue/20 p-6"
+        >
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-xl bg-caygo-blue/10 flex items-center justify-center">
+                <Package className="w-5 h-5 text-caygo-blue" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--foreground)]">
+                  {result.route.carrier}
+                </p>
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  {result.route.frequency} • {result.route.transitDays} day
+                  transit
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 text-sm">
+              <span className="font-medium text-[var(--foreground)]">
+                {result.route.originPort}
+              </span>
+              <ArrowRight className="w-4 h-4 text-caygo-blue" />
+              <span className="font-medium text-[var(--foreground)]">
+                {result.route.destinationPort}
+              </span>
+              {destinationIsland !== "new-providence" && (
+                <>
+                  <ArrowRight className="w-4 h-4 text-caygo-blue" />
+                  <span className="font-medium text-[var(--foreground)]">
+                    {islandName}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Shipping route map */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7 }}
+          className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 overflow-hidden"
+        >
+          <h3 className="text-sm font-semibold text-[var(--foreground)] font-[family-name:var(--font-poppins)] mb-3">
+            Shipping Route
+          </h3>
+          <CaribbeanMap
+            originPort={originPort}
+            destinationIsland={destinationIsland}
+            className="h-[400px] w-full rounded-xl"
+          />
+        </motion.div>
+      </motion.div>
+    );
+  }
+
+  // ── Input Form ───────────────────────────────────
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-8"
+    >
+      {/* Error */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -5 }}
+            className="rounded-xl bg-caygo-red/10 border border-caygo-red/20 px-4 py-3 text-sm text-caygo-red"
+          >
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Section 1: Product Info */}
+      <div className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6 space-y-4">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-9 h-9 rounded-xl bg-caygo-blue/10 flex items-center justify-center">
+            <Package className="w-4.5 h-4.5 text-caygo-blue" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-[var(--foreground)] font-[family-name:var(--font-poppins)]">
+              What are you importing?
+            </h3>
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Describe your product and find the correct tariff code
+            </p>
+          </div>
+        </div>
+
+        {/* Product description */}
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-[var(--foreground)]">
+            Product Description
+          </label>
+          <input
+            value={productDescription}
+            onChange={(e) => setProductDescription(e.target.value)}
+            placeholder="e.g., Samsung 55-inch LED Television"
+            className="w-full h-11 rounded-xl bg-[var(--secondary)] border border-[var(--border)] px-4 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:ring-2 focus:ring-caygo-blue/30 transition-all"
+          />
+        </div>
+
+        {/* HS Code search */}
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-[var(--foreground)]">
+            HS Tariff Code
+          </label>
+          <HSCodeSearch
+            value=""
+            selectedCode={selectedHSCode}
+            onSelect={setSelectedHSCode}
+            onClear={() => setSelectedHSCode(null)}
+          />
+        </div>
+
+        {/* Quantity + Unit Value */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-[var(--foreground)]">
+              Quantity
+            </label>
+            <div className="relative">
+              <Hash className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)]" />
+              <input
+                type="number"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                placeholder="50"
+                min="1"
+                className="w-full h-11 rounded-xl bg-[var(--secondary)] border border-[var(--border)] pl-10 pr-4 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:ring-2 focus:ring-caygo-blue/30 transition-all"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-[var(--foreground)]">
+              Unit Value (USD)
+            </label>
+            <div className="relative">
+              <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)]" />
+              <input
+                type="number"
+                value={unitValue}
+                onChange={(e) => setUnitValue(e.target.value)}
+                placeholder="450.00"
+                min="0.01"
+                step="0.01"
+                className="w-full h-11 rounded-xl bg-[var(--secondary)] border border-[var(--border)] pl-10 pr-4 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:ring-2 focus:ring-caygo-blue/30 transition-all"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Advanced: Weight + Volume */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAdvanced(!showAdvanced)}
+            className="text-xs text-caygo-blue hover:underline"
+          >
+            {showAdvanced ? "Hide" : "Show"} advanced options (weight, volume)
+          </button>
+          <AnimatePresence>
+            {showAdvanced && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="grid grid-cols-2 gap-3 pt-3">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--foreground)]">
+                      Weight (kg)
+                    </label>
+                    <div className="relative">
+                      <Weight className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)]" />
+                      <input
+                        type="number"
+                        value={weightKg}
+                        onChange={(e) => setWeightKg(e.target.value)}
+                        placeholder="Optional"
+                        min="0"
+                        step="0.1"
+                        className="w-full h-11 rounded-xl bg-[var(--secondary)] border border-[var(--border)] pl-10 pr-4 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:ring-2 focus:ring-caygo-blue/30 transition-all"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--foreground)]">
+                      Volume (CBM)
+                    </label>
+                    <div className="relative">
+                      <Box className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)]" />
+                      <input
+                        type="number"
+                        value={volumeCBM}
+                        onChange={(e) => setVolumeCBM(e.target.value)}
+                        placeholder="Optional"
+                        min="0"
+                        step="0.001"
+                        className="w-full h-11 rounded-xl bg-[var(--secondary)] border border-[var(--border)] pl-10 pr-4 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:ring-2 focus:ring-caygo-blue/30 transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Section 2: Origin */}
+      <div className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-ocean-mid/10 flex items-center justify-center">
+            <Package className="w-4.5 h-4.5 text-ocean-mid" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-[var(--foreground)] font-[family-name:var(--font-poppins)]">
+              Where is it shipping from?
+            </h3>
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Select origin country and port
+            </p>
+          </div>
+        </div>
+        <OriginSelector
+          selectedCountry={originCountry}
+          selectedPort={originPort}
+          onCountryChange={setOriginCountry}
+          onPortChange={setOriginPort}
+        />
+      </div>
+
+      {/* Section 3: Destination */}
+      <div className="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 rounded-xl bg-caygo-orange/10 flex items-center justify-center">
+            <Package className="w-4.5 h-4.5 text-caygo-orange" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-[var(--foreground)] font-[family-name:var(--font-poppins)]">
+              Where is it going?
+            </h3>
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Select your destination island in The Bahamas
+            </p>
+          </div>
+        </div>
+        <DestinationSelector
+          selected={destinationIsland}
+          onSelect={setDestinationIsland}
+        />
+      </div>
+
+      {/* Calculate Button */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+      >
+        <button
+          onClick={handleCalculate}
+          disabled={!canCalculate}
+          className={cn(
+            "w-full h-14 rounded-2xl font-bold text-base flex items-center justify-center gap-3 transition-all",
+            "bg-gradient-to-r from-caygo-blue to-ocean-mid text-white",
+            "hover:shadow-lg hover:shadow-caygo-blue/25 active:scale-[0.99]",
+            "disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+          )}
+        >
+          <Calculator className="w-5 h-5" />
+          Calculate Landed Cost
+          <ArrowRight className="w-5 h-5" />
+        </button>
+        <p className="text-center text-xs text-[var(--muted-foreground)] mt-2">
+          Instant cost breakdown using official Bahamas Customs tariff rates
+        </p>
+      </motion.div>
+    </motion.div>
+  );
+}

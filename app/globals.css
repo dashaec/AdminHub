@@ -1,0 +1,228 @@
+@import "tailwindcss";
+
+/* ============================================
+   CAYGO Design System - Tailwind v4
+   ============================================ */
+
+@theme inline {
+  /* Core brand colors */
+  --color-caygo-blue: #3C91E6;
+  --color-caygo-blue-light: #CFE8FF;
+  --color-caygo-red: #DB504A;
+  --color-caygo-yellow: #FFCE26;
+  --color-caygo-yellow-light: #FFF2C6;
+  --color-caygo-orange: #FD7238;
+  --color-caygo-orange-light: #FFE0D3;
+  --color-caygo-dark: #342E37;
+  --color-caygo-light: #F9F9F9;
+  --color-caygo-grey: #EEEEEE;
+  --color-caygo-dark-grey: #AAAAAA;
+
+  /* Ocean gradient palette */
+  --color-ocean-deep: #0A1628;
+  --color-ocean-mid: #1B3A5C;
+  --color-ocean-surface: #3C91E6;
+  --color-ocean-sky: #87CEEB;
+  --color-ocean-foam: #E0F4FF;
+
+  /* Semantic colors */
+  --color-success: #10B981;
+  --color-success-light: #D1FAE5;
+  --color-warning: #F59E0B;
+  --color-warning-light: #FEF3C7;
+  --color-danger: #DB504A;
+  --color-danger-light: #FEE2E2;
+
+  /* Fonts */
+  --font-poppins: var(--font-poppins-loaded), "Poppins", sans-serif;
+  --font-lato: var(--font-lato-loaded), "Lato", sans-serif;
+
+  /* Border radius */
+  --radius-caygo: 20px;
+  --radius-caygo-sm: 10px;
+  --radius-caygo-xs: 6px;
+  --radius-caygo-full: 9999px;
+
+  /* Shadows */
+  --shadow-caygo: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  --shadow-caygo-md: 0 8px 25px -5px rgb(0 0 0 / 0.08), 0 4px 10px -6px rgb(0 0 0 / 0.05);
+  --shadow-caygo-lg: 0 20px 50px -12px rgb(0 0 0 / 0.12);
+  --shadow-caygo-glow: 0 0 20px rgb(60 145 230 / 0.25);
+
+  /* Animations */
+  --animate-fade-in: fade-in 0.5s ease-out;
+  --animate-slide-up: slide-up 0.5s ease-out;
+  --animate-slide-right: slide-right 0.4s ease-out;
+  --animate-scale-in: scale-in 0.3s ease-out;
+  --animate-count-up: count-up 1s ease-out;
+  --animate-shimmer: shimmer 2s infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-pulse-glow: pulse-glow 2s ease-in-out infinite;
+  --animate-draw-line: draw-line 1.5s ease-out forwards;
+}
+
+/* ============================================
+   CSS Variables for theming (light/dark)
+   ============================================ */
+
+:root {
+  --background: #F9F9F9;
+  --foreground: #342E37;
+  --card: #FFFFFF;
+  --card-foreground: #342E37;
+  --popover: #FFFFFF;
+  --popover-foreground: #342E37;
+  --primary: #3C91E6;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EEEEEE;
+  --secondary-foreground: #342E37;
+  --muted: #F5F5F5;
+  --muted-foreground: #737373;
+  --accent: #FD7238;
+  --accent-foreground: #FFFFFF;
+  --border: #E5E5E5;
+  --input: #E5E5E5;
+  --ring: #3C91E6;
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 72px;
+  --topnav-height: 64px;
+}
+
+.dark {
+  --background: #0C0C1E;
+  --foreground: #F9F9F9;
+  --card: #151530;
+  --card-foreground: #F9F9F9;
+  --popover: #151530;
+  --popover-foreground: #F9F9F9;
+  --primary: #3C91E6;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E1E3A;
+  --secondary-foreground: #F9F9F9;
+  --muted: #1A1A35;
+  --muted-foreground: #A1A1AA;
+  --accent: #FD7238;
+  --accent-foreground: #FFFFFF;
+  --border: #2A2A4A;
+  --input: #2A2A4A;
+  --ring: #3C91E6;
+}
+
+/* ============================================
+   Base styles
+   ============================================ */
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-lato);
+  overflow-x: hidden;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-poppins);
+}
+
+/* ============================================
+   Scrollbar styling
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--foreground);
+}
+
+/* ============================================
+   Keyframe animations
+   ============================================ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-right {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 5px rgb(60 145 230 / 0.2); }
+  50% { box-shadow: 0 0 20px rgb(60 145 230 / 0.4); }
+}
+
+@keyframes draw-line {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ============================================
+   Shimmer loading effect
+   ============================================ */
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 25%,
+    var(--secondary) 50%,
+    var(--muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+/* ============================================
+   Map container styles (Leaflet overrides)
+   ============================================ */
+
+.leaflet-container {
+  border-radius: var(--radius-caygo);
+  z-index: 0;
+}
+
+.dark .leaflet-tile {
+  filter: brightness(0.8) contrast(1.1);
+}
