@@ -48,6 +48,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body
         className={`${poppins.variable} ${lato.variable} antialiased`}
+        suppressHydrationWarning
       >
         <SessionProvider>
         <ThemeProvider
